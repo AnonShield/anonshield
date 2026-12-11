@@ -267,7 +267,8 @@ Action items:
 
     <div class="hero-actions">
       <a href="/app" class="cta-primary">{$t('landing.hero.cta')}</a>
-      <a href="/slides" class="cta-secondary">
+      <!-- /slides is the current presentation, served on anonshield.org by its own Worker: a full page load there. -->
+      <a href="https://anonshield.org/slides" class="cta-secondary" data-sveltekit-reload data-sveltekit-preload-data="off">
         <span class="cta-ico" aria-hidden="true">▤</span>
         {$t('landing.hero.slides')}
       </a>

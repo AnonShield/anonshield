@@ -13,6 +13,9 @@
     <span class="label">{$t('footer.security')}</span>
     <a href="mailto:security@anonshield.org" data-testid="footer-security">security@anonshield.org</a>
   </p>
+  <p>
+    <a href="/apresentacoes" data-testid="footer-talks">{$t('talks.label')}</a>
+  </p>
 </footer>
 
 <style>
