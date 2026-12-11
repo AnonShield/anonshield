@@ -146,6 +146,50 @@ await step('home page loads and links to the app', async () => {
   await page.waitForFunction(() => /AnonShield/.test(document.title), { timeout: 30000 });
   assert(await page.$('main .cta-primary[href="/app"]'), 'the page\'s own link to /app (the header has one too)');
 });
+await step('presentations page: the three presentations and the publications, in English and Portuguese', async () => {
+  await fresh({ path: '/' });
+  await page.click('header .nav-talks');
+  await page.waitForSelector('.talks-page article.talk');
+  assert.equal(new globalThis.URL(page.url()).pathname, '/apresentacoes');
+  // The two 3D presentations live on anonshield.org only, behind their own Workers: a full page load, also from here.
+  assert.deepEqual(await page.$$eval('.talk', (a) => a.map((x) => [x.dataset.talk, x.querySelector('.talk-open').getAttribute('href'),
+    x.querySelector('.talk-open').hasAttribute('data-sveltekit-reload')])), [
+    ['tool', 'https://anonshield.org/slides', true],
+    ['tcc2', 'https://anonshield.org/apresentacao-tcc2/', true],
+    ['tcc1', '/apresentacoes/tcc1', false],
+  ]);
+  assert.deepEqual(await page.$$eval('.pub-group', (g) => g.map((x) => [x.dataset.group, x.querySelectorAll('a').length])),
+    [['tool', 3], ['studies', 3], ['chapter', 1], ['uses', 2], ['code', 6]]);
+  // The short course is the chapter in the SBC book, with the chapter's name as the link text.
+  assert.deepEqual(await page.$eval('[data-group=chapter] a', (a) => [a.href, a.querySelector('.pub-title').textContent]),
+    ['https://books-sol.sbc.org.br/index.php/sbc/catalog/view/217/977/2106', 'Inteligência Artificial aplicada à Resposta a Incidentes']);
+  assert(await page.$eval('[data-group=chapter] .pub-h', (h) => /book chapter/i.test(h.textContent)), 'chapter heading does not say book chapter');
+  await language('pt');
+  assert.equal(await fieldText('.t-title'), 'Apresentações');
+  assert.equal(await fieldText('[data-talk=tcc2] .talk-title'), 'Defesa do TCC II');
+  assert.equal(await fieldText('[data-group=chapter] .pub-h'), 'CAPÍTULO DE LIVRO/MINICURSO');
+  await language('en');
+});
+await step('TCC I deck: opens from the presentations page, PDF at its new address', async () => {
+  await fresh({ path: '/apresentacoes' });
+  await page.click('[data-talk=tcc1] .talk-open');
+  await page.waitForSelector('.deck .counter');
+  assert.equal(new globalThis.URL(page.url()).pathname, '/apresentacoes/tcc1');
+  assert.match(await fieldText('.deck .counter'), /^1 of 30$/);
+  assert.equal(await page.$eval('.deck a[download]', (a) => a.getAttribute('href')), '/deck/AnonShield-slides.pdf');
+  const pdf = await page.evaluate(async () => { const r = await fetch('/deck/AnonShield-slides.pdf'); return [r.status, r.headers.get('content-type')]; });
+  assert.deepEqual(pdf, [200, 'application/pdf']);
+  await page.click('.back-link');
+  await page.waitForSelector('.talks-page article.talk');
+});
+await step('the app\'s own /slides sends to the presentations page', async () => {
+  // On anonshield.org a Worker answers /slides before the app; here the app answers.
+  await fresh({ path: '/slides' });
+  await page.waitForFunction(() => location.pathname === '/apresentacoes', { timeout: 30000 });
+  await page.waitForSelector('.talks-page article.talk');
+  // phones hide the header tab: the footer links the page too
+  assert.equal(await page.$eval('[data-testid=footer-talks]', (a) => a.getAttribute('href')), '/apresentacoes');
+});
 await step('language selector switches the interface to Portuguese', async () => {
   await fresh();
   const before = await page.$eval('.configure-title', (e) => e.innerText);

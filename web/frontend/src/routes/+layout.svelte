@@ -7,7 +7,8 @@
   let { children } = $props();
 
   let isApp       = $derived(page.url.pathname.startsWith('/app'));
-  let isSlides    = $derived(page.url.pathname.startsWith('/slides'));
+  let isTalks     = $derived(page.url.pathname.startsWith('/apresentacoes'));
+  let isDeck      = $derived(page.url.pathname.startsWith('/apresentacoes/tcc1'));
   let isMetrics   = $derived(page.url.pathname === '/app/metrics');
   let appClass    = $derived(
     isApp
@@ -30,7 +31,7 @@
 
     <nav class="nav">
       {#if !isApp}
-        <a href="/slides" class="nav-link nav-slides">{$t('nav.slides')}</a>
+        <a href="/apresentacoes" class="nav-link nav-talks" aria-current={isTalks ? 'page' : undefined}>{$t('nav.talks')}</a>
         <a href="/app" class="nav-cta">{$t('nav.app')}</a>
       {:else}
         <a href="/" class="nav-link">← Home</a>
@@ -59,7 +60,7 @@
   {@render children()}
 </main>
 
-{#if !isSlides}
+{#if !isDeck}
   <SiteFooter />
 {/if}
 
@@ -104,7 +105,7 @@
     text-decoration: none;
     transition: color var(--duration-fast) var(--ease-out);
   }
-  .nav-link:hover { color: var(--color-text-primary); }
+  .nav-link:hover, .nav-link[aria-current='page'] { color: var(--color-text-primary); }
   .nav-link:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
@@ -174,10 +175,10 @@
     max-width: 1200px !important;
   }
   /* Phone width: room for the three languages next to the logo. The home page
-     keeps its own slides button. */
+     keeps its own slides button, and the footer links the presentations. */
   @media (max-width: 520px) {
     .nav { gap: var(--space-2); }
-    .nav-slides { display: none; }
+    .nav-talks { display: none; }
     .lang-switch { gap: 0; padding: 1px; }
     .lang-opt { min-width: 24px; padding: var(--space-1) 4px; }
   }

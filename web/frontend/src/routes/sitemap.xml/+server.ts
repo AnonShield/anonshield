@@ -5,7 +5,8 @@ import type { RequestHandler } from './$types';
 export const prerender = true;
 
 const BASE = 'https://anonshield.org';
-const PAGES = ['/', '/slides', '/app'];
+// /slides and /apresentacao-tcc2/ are the two 3D presentations, served by their own Cloudflare Workers.
+const PAGES = ['/', '/slides', '/apresentacoes', '/apresentacoes/tcc1', '/apresentacao-tcc2/', '/app'];
 
 export const GET: RequestHandler = () => {
   const body = `<?xml version="1.0" encoding="UTF-8"?>
