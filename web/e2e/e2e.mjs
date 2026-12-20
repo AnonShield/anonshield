@@ -574,6 +574,8 @@ await step('history: every run of this test is there, with its settings and its 
 
   await page.setViewport({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'history page scrolls sideways on a phone');
+  assert(await page.evaluate(() => document.querySelector('.run-detail .run-download').getBoundingClientRect().right <= innerWidth),
+    'the open run\'s download is out of sight on a phone');
 });
 
 await browser.close();

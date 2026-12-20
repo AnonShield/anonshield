@@ -349,7 +349,9 @@
   .filters input { flex: 1 1 220px; min-width: 0; }
   .filters input:focus-visible, .filters select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
-  .table-wrap { overflow-x: auto; }
+  /* positioned, so the visually hidden header text (absolute) stays inside the scroll box
+     instead of widening the page on a phone */
+  .table-wrap { overflow-x: auto; position: relative; }
   .data-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
   .data-table th {
     text-align: left; padding: var(--space-2) var(--space-3); white-space: nowrap;
@@ -413,6 +415,13 @@
   @media (max-width: 640px) {
     .hbar { grid-template-columns: 96px minmax(0, 1fr) 48px; }
     .run-file { max-width: 140px; }
+    /* the detail stays in the visible part of the table, one block under the other:
+       the width is the table's scroll box (page padding, card padding, cell padding) */
+    .run-detail { position: sticky; left: 0; width: calc(100vw - 8.5rem); }
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .run-detail { width: calc(100vw - 6.5rem); }
   }
   @media (prefers-reduced-motion: reduce) {
     .chevron { transition: none; }
