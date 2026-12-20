@@ -5,7 +5,7 @@
     type HistoryRun, type HistorySummary,
   } from '#lib/api.js';
   import { locale, t, type TranslationKey } from '#lib/i18n.js';
-  import { fmtBytes, fmtDay, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
+  import { fmtBytes, fmtDay, fmtInt, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
 
   const PAGE = 50;
   const LOCAL_COMMAND = 'docker run -d --name anonshield -p 127.0.0.1:8080:8080 -v anonshield:/data anonshield/anon:web';
@@ -123,24 +123,24 @@
     {#if summary}
       <div class="kpi-grid">
         <div class="kpi-card kpi-runs">
-          <span class="kpi-v">{summary.runs}</span>
+          <span class="kpi-v">{fmtInt(summary.runs, $locale)}</span>
           <span class="kpi-l">{$t('history.kpi.runs')}</span>
           {#if summary.errors || summary.cancelled}
             <span class="kpi-note">{$t('history.kpi.not_done', { errors: summary.errors, cancelled: summary.cancelled })}</span>
           {/if}
         </div>
         <div class="kpi-card">
-          <span class="kpi-v">{summary.entities.toLocaleString()}</span>
+          <span class="kpi-v">{fmtInt(summary.entities, $locale)}</span>
           <span class="kpi-l">{$t('history.kpi.entities')}</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-v">{fmtBytes(summary.input_bytes)}</span>
+          <span class="kpi-v">{fmtBytes(summary.input_bytes, $locale)}</span>
           <span class="kpi-l">{$t('history.kpi.data')}</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-v">{summary.kept_files}</span>
+          <span class="kpi-v">{fmtInt(summary.kept_files, $locale)}</span>
           <span class="kpi-l">{$t('history.kpi.kept')}</span>
-          <span class="kpi-note">{fmtBytes(summary.kept_bytes)}</span>
+          <span class="kpi-note">{fmtBytes(summary.kept_bytes, $locale)}</span>
         </div>
         <div class="kpi-card kpi-period">
           <span class="kpi-v kpi-date">{fmtDay(summary.first_at, $locale)}</span>
@@ -157,7 +157,7 @@
               <div class="hbar">
                 <span class="hbar-key mono" title={row.entity}>{row.entity}</span>
                 <span class="hbar-track"><span class="hbar-fill" style="--w:{(100 * row.n) / typeMax}%"></span></span>
-                <span class="hbar-val mono">{row.n.toLocaleString()}</span>
+                <span class="hbar-val mono">{fmtInt(row.n, $locale)}</span>
               </div>
             {/each}
           </div>
@@ -213,8 +213,8 @@
                   <td class="run-file" title={run.filename ?? ''}>{run.filename ?? '-'}</td>
                   <td><span class="ext-badge">{(run.ext ?? '?').toUpperCase()}</span></td>
                   <td class="mono">{run.strategy ?? '-'}</td>
-                  <td class="mono num accent">{run.entity_count ?? '-'}</td>
-                  <td class="mono num">{fmtMs(run.ms)}</td>
+                  <td class="mono num accent">{fmtInt(run.entity_count, $locale)}</td>
+                  <td class="mono num">{fmtMs(run.ms, $locale)}</td>
                   <td><span class="status status-{run.status}">{$t(statusKey[run.status])}</span></td>
                   <td>
                     {#if run.output_available}
@@ -232,13 +232,13 @@
                           <dl class="detail-grid">
                             <div>
                               <dt>{$t('history.detail.input')}</dt>
-                              <dd>{d.filename} · {fmtBytes(d.input_bytes)}</dd>
+                              <dd>{d.filename} · {fmtBytes(d.input_bytes, $locale)}</dd>
                               <dd class="hash mono" title="SHA-256">{d.input_sha256 ?? '-'}</dd>
                             </div>
                             <div>
                               <dt>{$t('history.detail.output')}</dt>
                               {#if d.output_name}
-                                <dd>{d.output_name} · {fmtBytes(d.output_bytes)}</dd>
+                                <dd>{d.output_name} · {fmtBytes(d.output_bytes, $locale)}</dd>
                                 <dd class="hash hash-output mono" title="SHA-256">{d.output_sha256}</dd>
                                 {#if d.output_available}
                                   <dd><a class="btn btn-primary run-download" href={historyDownloadUrl(d.id)} download>{$t('history.download')}</a></dd>
@@ -278,7 +278,7 @@
                           {#if sortedCounts(d.entity_counts).length}
                             <ul class="chips" aria-label={$t('history.replaced')}>
                               {#each sortedCounts(d.entity_counts) as [entity, n] (entity)}
-                                <li class="chip"><span class="mono">{entity}</span> <b>{n}</b></li>
+                                <li class="chip"><span class="mono">{entity}</span> <b>{fmtInt(n, $locale)}</b></li>
                               {/each}
                             </ul>
                           {/if}

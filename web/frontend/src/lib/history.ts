@@ -1,22 +1,33 @@
-/** Formatting for the history page (local version). */
+/** Formatting for the history page (local version), in the interface language. */
 import type { Locale } from '#lib/i18n.js';
 
 const LOCALE_TAGS: Record<Locale, string> = { en: 'en-GB', pt: 'pt-BR', es: 'es-ES' };
 
-export function fmtBytes(n: number | null | undefined): string {
-  if (n == null) return '-';
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + ' MB';
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + ' KB';
-  return n.toFixed(0) + ' B';
+/** A number with the separators of the interface language; without one, English. */
+function num(n: number, decimals: number, locale?: Locale): string {
+  return new Intl.NumberFormat(locale ? LOCALE_TAGS[locale] : 'en-GB', {
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: true,
+  }).format(n);
 }
 
-export function fmtMs(n: number | null | undefined): string {
+export function fmtInt(n: number | null | undefined, locale?: Locale): string {
+  return n == null ? '-' : num(n, 0, locale);
+}
+
+export function fmtBytes(n: number | null | undefined, locale?: Locale): string {
   if (n == null) return '-';
-  if (n >= 3600000) return (n / 3600000).toFixed(1) + ' h';
-  if (n >= 60000) return (n / 60000).toFixed(1) + ' min';
-  if (n >= 1000) return (n / 1000).toFixed(1) + ' s';
-  return Math.round(n) + ' ms';
+  if (n >= 1e9) return num(n / 1e9, 1, locale) + ' GB';
+  if (n >= 1e6) return num(n / 1e6, 1, locale) + ' MB';
+  if (n >= 1e3) return num(n / 1e3, 1, locale) + ' KB';
+  return num(n, 0, locale) + ' B';
+}
+
+export function fmtMs(n: number | null | undefined, locale?: Locale): string {
+  if (n == null) return '-';
+  if (n >= 3600000) return num(n / 3600000, 1, locale) + ' h';
+  if (n >= 60000) return num(n / 60000, 1, locale) + ' min';
+  if (n >= 1000) return num(n / 1000, 1, locale) + ' s';
+  return num(n, 0, locale) + ' ms';
 }
 
 /** Date and time of a Unix timestamp, in the interface language and the browser's time zone. */

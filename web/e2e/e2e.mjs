@@ -547,7 +547,7 @@ await step('history: every run of this test is there, with its settings and its 
   await fresh();
   await page.locator('header a[href="/app/history"]').click();
   await page.waitForSelector('.history-table tbody tr.run-row');
-  assert.equal(await fieldText('.kpi-runs .kpi-v'), String(api.total));
+  assert.equal(Number((await fieldText('.kpi-runs .kpi-v')).replace(/\D/g, '')), api.total);
   await page.type('.history-search', 'tickets');
   await page.waitForFunction(() => {
     const files = [...document.querySelectorAll('.run-row .run-file')].map((e) => e.textContent);

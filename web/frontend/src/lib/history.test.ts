@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtBytes, fmtDay, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
+import { fmtBytes, fmtDay, fmtInt, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
 
 describe('history formatting', () => {
   it('sizes and durations read at a glance', () => {
@@ -9,6 +9,14 @@ describe('history formatting', () => {
     expect(fmtMs(850)).toBe('850 ms');
     expect(fmtMs(10_400)).toBe('10.4 s');
     expect(fmtMs(5_400_000)).toBe('1.5 h');
+  });
+
+  it('numbers follow the interface language, not the browser', () => {
+    expect(fmtInt(2456, 'pt')).toBe('2.456');
+    expect(fmtInt(2456, 'en')).toBe('2,456');
+    expect(fmtBytes(641_500, 'pt')).toBe('641,5 KB');
+    expect(fmtMs(10_400, 'es')).toBe('10,4 s');
+    expect(fmtInt(null, 'pt')).toBe('-');
   });
 
   it('dates follow the interface language', () => {
