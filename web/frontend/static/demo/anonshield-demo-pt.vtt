@@ -36,7 +36,7 @@ A IA acha nomes, e-mails, telefones e IPs, e o mesmo IP vira sempre o mesmo pseu
 00:01:15.967 --> 00:01:24.655
 Na versão local, que roda dentro da sua rede, cada anonimização fica no Histórico, com o arquivo, a configuração e o que foi trocado.
 
-00:01:24.757 --> 00:01:34.285
+00:01:24.756 --> 00:01:34.284
 O resultado fica guardado para baixar de novo, com o resumo criptográfico do original e do resultado, e o histórico inteiro sai em CSV para auditoria.
 
 00:01:35.156 --> 00:01:40.957

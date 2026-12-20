@@ -5,7 +5,7 @@
     type HistoryRun, type HistorySummary,
   } from '#lib/api.js';
   import { locale, t, type TranslationKey } from '#lib/i18n.js';
-  import { fmtBytes, fmtDay, fmtInt, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
+  import { fmtBytes, fmtDay, fmtDecimal, fmtInt, fmtMs, fmtWhen, ruleCounts, sortedCounts } from '#lib/history.js';
 
   const PAGE = 50;
   const LOCAL_COMMAND = 'docker run -d --name anonshield -p 127.0.0.1:8080:8080 -v anonshield:/data anonshield/anon:web';
@@ -80,10 +80,15 @@
     return Array.isArray(list) ? (list.length ? list.join(', ') : $t('history.detail.none_selected')) : $t('history.detail.all_types');
   }
 
+  /** Only the kinds of rule the run had: "2 forçados, 12 ignorados", never "0 listados". */
   function rulesSetting(run: HistoryRun): string {
     const r = ruleCounts(run.settings?.anonymization_config);
-    if (!r.forced && !r.excluded && !r.listed) return $t('history.detail.no_rules');
-    return $t('history.detail.rules', { forced: r.forced, excluded: r.excluded, listed: r.listed });
+    const parts = [
+      r.forced ? $t('history.v.forced', { n: fmtInt(r.forced, $locale) }) : '',
+      r.excluded ? $t('history.v.excluded', { n: fmtInt(r.excluded, $locale) }) : '',
+      r.listed ? $t('history.v.listed', { n: fmtInt(r.listed, $locale) }) : '',
+    ].filter(Boolean);
+    return parts.length ? parts.join(', ') : $t('history.detail.no_rules');
   }
 
   function count(value: unknown): number {
@@ -229,59 +234,78 @@
                       <div class="run-detail" id="run-{run.id}">
                         {#if details[run.id]}
                           {@const d = details[run.id]}
-                          <dl class="detail-grid">
-                            <div>
-                              <dt>{$t('history.detail.input')}</dt>
-                              <dd>{d.filename} · {fmtBytes(d.input_bytes, $locale)}</dd>
-                              <dd class="hash mono" title="SHA-256">{d.input_sha256 ?? '-'}</dd>
-                            </div>
-                            <div>
-                              <dt>{$t('history.detail.output')}</dt>
+                          <div class="flow">
+                            <section class="file-card">
+                              <h4 class="detail-h">{$t('history.detail.input')}</h4>
+                              <p class="file-name">{d.filename ?? '-'}</p>
+                              <p class="file-meta">{fmtBytes(d.input_bytes, $locale)}</p>
+                              {#if d.input_sha256}
+                                <p class="hash-line"><span class="hash-label">SHA-256</span><code class="hash">{d.input_sha256}</code></p>
+                              {/if}
+                            </section>
+                            <span class="flow-arrow" aria-hidden="true">→</span>
+                            <section class="file-card">
+                              <h4 class="detail-h">{$t('history.detail.output')}</h4>
                               {#if d.output_name}
-                                <dd>{d.output_name} · {fmtBytes(d.output_bytes, $locale)}</dd>
-                                <dd class="hash hash-output mono" title="SHA-256">{d.output_sha256}</dd>
+                                <p class="file-name">{d.output_name}</p>
+                                <p class="file-meta">{fmtBytes(d.output_bytes, $locale)}</p>
+                                <p class="hash-line"><span class="hash-label">SHA-256</span><code class="hash hash-output">{d.output_sha256}</code></p>
                                 {#if d.output_available}
-                                  <dd><a class="btn btn-primary run-download" href={historyDownloadUrl(d.id)} download>{$t('history.download')}</a></dd>
+                                  <a class="btn btn-primary run-download" href={historyDownloadUrl(d.id)} download>{$t('history.download')}</a>
                                 {:else}
-                                  <dd class="dim">{$t('history.detail.gone')}</dd>
+                                  <p class="file-meta">{$t('history.detail.gone')}</p>
                                 {/if}
                               {:else}
-                                <dd class="dim">{d.status === 'error' ? $t('history.detail.failed') : $t('history.detail.no_output')}</dd>
+                                <p class="file-meta">{d.status === 'error' ? $t('history.detail.failed') : $t('history.detail.no_output')}</p>
                               {/if}
-                            </div>
-                            <div>
-                              <dt>{$t('history.detail.settings')}</dt>
-                              <dd>{$t('history.detail.strategy_line', { strategy: d.strategy ?? '-', lang: d.lang ?? '-' })}</dd>
-                              {#if d.model}<dd class="mono small">{d.model}</dd>{/if}
-                              <dd>{$t('history.detail.types', { types: entitiesSetting(d) })}</dd>
-                              <dd>{rulesSetting(d)}</dd>
-                              {#if count(d.settings?.custom_patterns)}<dd>{$t('history.detail.patterns', { n: count(d.settings?.custom_patterns) })}</dd>{/if}
-                              {#if count(d.settings?.allow_list)}<dd>{$t('history.detail.allow', { n: count(d.settings?.allow_list) })}</dd>{/if}
-                              {#if count(d.settings?.preserve_entities)}<dd>{$t('history.detail.preserved', { types: (d.settings?.preserve_entities as string[]).join(', ') })}</dd>{/if}
-                              {#if d.strategy !== 'regex' && d.settings?.ner_score_threshold != null}
-                                <dd>{$t('history.detail.ner', { threshold: String(d.settings.ner_score_threshold), aggregation: String(d.settings.ner_aggregation_strategy ?? '-') })}</dd>
-                              {/if}
-                            </div>
-                            <div>
-                              <dt>{$t('history.detail.key')}</dt>
-                              <dd>{d.key_source ? $t(keyKey[d.key_source]) : '-'}</dd>
-                              {#if d.key_fingerprint}<dd class="mono small">{$t('history.detail.fingerprint', { fp: d.key_fingerprint })}</dd>{/if}
-                              {#if d.settings?.slug_length != null && d.key_source !== 'none'}
-                                <dd>{$t('history.detail.slug', { n: String(d.settings.slug_length) })}</dd>
-                              {/if}
-                            </div>
-                          </dl>
+                            </section>
+                          </div>
                           {#if d.error}<p class="detail-error" role="note">{d.error}</p>{/if}
-                          {#if d.files_processed != null}
-                            <p class="small">{$t('history.detail.zip', { done: d.files_processed, skipped: d.files_skipped ?? 0 })}</p>
-                          {/if}
-                          {#if sortedCounts(d.entity_counts).length}
-                            <ul class="chips" aria-label={$t('history.replaced')}>
-                              {#each sortedCounts(d.entity_counts) as [entity, n] (entity)}
-                                <li class="chip"><span class="mono">{entity}</span> <b>{fmtInt(n, $locale)}</b></li>
-                              {/each}
-                            </ul>
-                          {/if}
+                          <div class="facts">
+                            <section>
+                              <h4 class="detail-h">{$t('history.detail.settings')}</h4>
+                              <dl class="kv">
+                                <dt>{$t('history.k.strategy')}</dt>
+                                <dd>{$t('history.v.strategy', { strategy: d.strategy ?? '-', lang: d.lang ?? '-' })}</dd>
+                                {#if d.model}<dt>{$t('history.k.model')}</dt><dd class="mono small">{d.model}</dd>{/if}
+                                <dt>{$t('history.k.types')}</dt><dd>{entitiesSetting(d)}</dd>
+                                <dt>{$t('history.k.rules')}</dt><dd>{rulesSetting(d)}</dd>
+                                {#if count(d.settings?.custom_patterns)}
+                                  <dt>{$t('history.k.patterns')}</dt><dd>{fmtInt(count(d.settings?.custom_patterns), $locale)}</dd>
+                                {/if}
+                                {#if count(d.settings?.allow_list)}
+                                  <dt>{$t('history.k.allow')}</dt><dd>{$t('history.v.values', { n: fmtInt(count(d.settings?.allow_list), $locale) })}</dd>
+                                {/if}
+                                {#if count(d.settings?.preserve_entities)}
+                                  <dt>{$t('history.k.preserved')}</dt><dd>{(d.settings?.preserve_entities as string[]).join(', ')}</dd>
+                                {/if}
+                                {#if d.strategy !== 'regex' && d.settings?.ner_score_threshold != null}
+                                  <dt>NER</dt>
+                                  <dd>{$t('history.v.ner', { threshold: fmtDecimal(Number(d.settings.ner_score_threshold), $locale), aggregation: String(d.settings.ner_aggregation_strategy ?? '-') })}</dd>
+                                {/if}
+                                <dt>{$t('history.k.key')}</dt>
+                                <dd>{d.key_source ? $t(keyKey[d.key_source]) : '-'}{#if d.key_fingerprint}<span class="fp mono dim small" title={$t('history.v.fingerprint')}>{d.key_fingerprint}</span>{/if}</dd>
+                                {#if d.settings?.slug_length != null && d.key_source !== 'none'}
+                                  <dt>{$t('history.k.slug')}</dt><dd>{$t('history.v.slug', { n: String(d.settings.slug_length) })}</dd>
+                                {/if}
+                              </dl>
+                            </section>
+                            <section>
+                              <h4 class="detail-h">{$t('history.detail.replaced')}</h4>
+                              {#if sortedCounts(d.entity_counts).length}
+                                <ul class="chips">
+                                  {#each sortedCounts(d.entity_counts) as [entity, n] (entity)}
+                                    <li class="chip"><span class="mono">{entity}</span> <b>{fmtInt(n, $locale)}</b></li>
+                                  {/each}
+                                </ul>
+                              {:else}
+                                <p class="file-meta">{$t('history.detail.nothing_replaced')}</p>
+                              {/if}
+                              {#if d.files_processed != null}
+                                <p class="file-meta zip-line">{$t('history.detail.zip', { done: d.files_processed, skipped: d.files_skipped ?? 0 })}</p>
+                              {/if}
+                            </section>
+                          </div>
                         {:else}
                           <div class="spinner small-spinner"></div>
                         {/if}
@@ -360,7 +384,9 @@
   }
   .data-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
   .num { text-align: right; }
-  .run-row.is-open td { border-bottom-color: transparent; background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
+  /* no border at all (not a transparent one): the file cell clips its overflow, so it would not paint
+     its background under a transparent border and a dark line showed under the file name */
+  .run-row.is-open td { border-bottom: none; background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
   .run-file { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .run-toggle {
     display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: none; background: none;
@@ -382,11 +408,32 @@
   .status-cancelled { color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-border) 60%, transparent); }
 
   .detail-row td { padding: 0 var(--space-3) var(--space-4); background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
-  .run-detail { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-2); }
-  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); margin: 0; }
-  .detail-grid dt { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary); margin-bottom: var(--space-1); }
-  .detail-grid dd { margin: 0 0 var(--space-1); font-size: var(--text-sm); overflow-wrap: anywhere; }
-  .hash { font-size: var(--text-xs); color: var(--color-text-secondary); }
+  .run-detail { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-3) var(--space-2) var(--space-2); }
+  .detail-h {
+    margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-secondary);
+  }
+  /* original → resultado */
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-3); align-items: stretch; }
+  .flow-arrow { align-self: center; font-size: var(--text-xl); color: var(--color-text-secondary); }
+  .file-card {
+    display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;
+    padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .file-name { margin: 0; font-size: var(--text-base); font-weight: 600; overflow-wrap: anywhere; }
+  .file-meta { margin: 0; font-size: var(--text-xs); color: var(--color-text-secondary); }
+  .hash-line { display: flex; flex-direction: column; gap: 2px; margin: var(--space-2) 0 0; }
+  .hash-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--color-text-secondary); }
+  .hash { font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: var(--color-text-primary); overflow-wrap: anywhere; user-select: all; }
+  .run-download { align-self: flex-start; margin-top: var(--space-3); }
+  /* configuração e o que foi trocado */
+  .facts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--text-sm); }
+  .kv dt { color: var(--color-text-secondary); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .zip-line { margin-top: var(--space-3); }
+  .fp { margin-left: var(--space-2); }
   .detail-error { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-sm); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
   .chip { padding: 2px 8px; border: 1px solid var(--color-border); border-radius: 999px; font-size: var(--text-xs); }
@@ -418,7 +465,8 @@
     /* the detail stays in the visible part of the table, one block under the other:
        the width is the table's scroll box (page padding, card padding, cell padding) */
     .run-detail { position: sticky; left: 0; width: calc(100vw - 8.5rem); }
-    .detail-grid { grid-template-columns: 1fr; }
+    .flow, .facts { grid-template-columns: minmax(0, 1fr); }
+    .flow-arrow { justify-self: center; transform: rotate(90deg); }
   }
   @media (max-width: 480px) {
     .run-detail { width: calc(100vw - 6.5rem); }
