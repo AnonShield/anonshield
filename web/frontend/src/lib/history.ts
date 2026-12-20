@@ -14,6 +14,12 @@ export function fmtInt(n: number | null | undefined, locale?: Locale): string {
   return n == null ? '-' : num(n, 0, locale);
 }
 
+/** A setting such as the NER confidence: up to two decimals, with the language's separator. */
+export function fmtDecimal(n: number | null | undefined, locale?: Locale): string {
+  if (n == null || Number.isNaN(n)) return '-';
+  return new Intl.NumberFormat(locale ? LOCALE_TAGS[locale] : 'en-GB', { maximumFractionDigits: 2 }).format(n);
+}
+
 export function fmtBytes(n: number | null | undefined, locale?: Locale): string {
   if (n == null) return '-';
   if (n >= 1e9) return num(n / 1e9, 1, locale) + ' GB';
