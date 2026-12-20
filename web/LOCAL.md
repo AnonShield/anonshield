@@ -40,7 +40,9 @@ docker run -d --name anonshield -p 127.0.0.1:8080:8080 -v anonshield:/data anons
 
 ## What is kept
 
-The `anonshield` volume keeps the HMAC key generated on the first start, the model cache and the metrics. Uploads are deleted after processing and results after download, so download a result before stopping the container. **Do not remove the volume (`docker volume rm anonshield`) if you want the same pseudonyms later.** To get the same pseudonyms on another installation, enter the same custom key in the interface.
+The `anonshield` volume keeps the HMAC key generated on the first start, the model cache, the metrics and the history. Uploads are deleted after processing and never kept. **Do not remove the volume (`docker volume rm anonshield`) if you want the same pseudonyms later.** To get the same pseudonyms on another installation, enter the same custom key in the interface.
+
+The **History** page (`/app/history`, linked at the top of the app) records every run: when it ran, the file name, the settings, how many values of each type were replaced, how long it took, the SHA-256 of the original and of the result, and a fingerprint of the key that made the pseudonyms (never the key). Each result is kept in `/data/history/files`, with the date and time in its name, to download again later, and the whole history exports as CSV. To free space, delete files from that folder: the record of the run stays and the page shows that its result is gone. The hosted site, [anonshield.org](https://anonshield.org), keeps no history.
 
 ## Options
 
@@ -51,6 +53,7 @@ Add these to the `docker run` command:
 | `-p 127.0.0.1:8081:8080` instead of `-p 127.0.0.1:8080:8080` | Use port 8081 (then open http://localhost:8081). Change only the first number: the app listens on 8080 inside the container. |
 | `-e ANON_MAX_SIZE_MB=100` | Limit uploads to 100 MB (`ANON_MAX_SIZE_KEY_MB` when a custom key is entered, `ANON_MAX_ZIP_SIZE_MB` for the unpacked size of a ZIP). `0`, the default, means no limit. |
 | `--restart unless-stopped` | Start it again with Docker. |
+| `-e ANON_HISTORY_DIR=` | Turn the history off: nothing about a run is kept after its result is downloaded. |
 
 To build the same container from this repository instead of downloading it, run `docker compose -f web/docker-compose.local.yml up -d --build` from the repository root (or `make -C web local`). It uses the same `anonshield` volume, so the key and models carry over.
 

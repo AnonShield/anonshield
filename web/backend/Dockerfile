@@ -104,6 +104,7 @@ COPY --from=interface /app/build /app/static
 ENV ANON_DATA_DIR=/data \
     ANON_JOBS_DIR=/data/jobs \
     ANON_METRICS_DB=/data/metrics.db \
+    ANON_HISTORY_DIR=/data/history \
     XDG_CACHE_HOME=/data/cache \
     HF_HOME=/data/cache/huggingface \
     TMPDIR=/data/cache/tmp \

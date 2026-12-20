@@ -12,7 +12,7 @@ from pathlib import Path
 from celery.utils.log import get_task_logger
 
 from workers.celery_app import app
-from services import job_service, storage
+from services import history, job_service, storage
 
 logger = get_task_logger(__name__)
 
@@ -186,6 +186,14 @@ def _process_zip(zip_path: Path, out_dir: Path, meta: dict, key: str) -> dict:
     return stats
 
 
+def _input_sha256(path: Path) -> str | None:
+    """The upload's SHA-256 for the history, taken before the input is deleted."""
+    try:
+        return history.sha256_file(path)
+    except OSError:
+        return None
+
+
 def _release_vram() -> None:
     """Best-effort VRAM release between jobs (only runs when VLM engines were used).
     PyTorch's caching allocator keeps freed tensors in a pool; empty_cache returns
@@ -211,7 +219,12 @@ def _execute(job_id: str) -> dict:
 
     input_file = storage.input_path(job_id, meta["ext"])
     out_dir = storage.output_dir(job_id)
+    input_sha256 = _input_sha256(input_file) if history.enabled() else None
     t0 = time.monotonic()
+
+    def add_to_history(status: str, ms: float | None = None, **fields) -> None:
+        history.record(job_id, meta, key=key, started_at=started_at, status=status, input_sha256=input_sha256,
+                       ms=ms if ms is not None else (time.monotonic() - t0) * 1000, **fields)
 
     # Reset OCR timer so we can attribute elapsed OCR time to the engine
     # used for this specific job (thread-local; clean under Celery prefork).
@@ -233,6 +246,8 @@ def _execute(job_id: str) -> dict:
         storage.delete_input(job_id)
         out_file = storage.get_output_file(job_id)
         output_size = out_file.stat().st_size if out_file else 0
+        # Before "done": the first download deletes the job's output.
+        add_to_history("done", ms=ms, result=result, output=out_file)
         job_service.set_status(job_id, "done", output_size_bytes=output_size, result=result)
 
         # Record job metrics (best-effort, never blocks)
@@ -258,12 +273,15 @@ def _execute(job_id: str) -> dict:
 
         return result
     except JobCancelled:
+        add_to_history("cancelled")
         storage.delete_job(job_id)
         logger.info("Job %s cancelled while running", job_id)
         return {"cancelled": True}
     except Exception as exc:
         storage.delete_input(job_id)
-        job_service.set_status(job_id, "error", message=_public_error(exc, input_file, meta.get("filename") or input_file.name))
+        message = _public_error(exc, input_file, meta.get("filename") or input_file.name)
+        add_to_history("error", error=message)
+        job_service.set_status(job_id, "error", message=message)
         raise
     finally:
         # Release VRAM held by cached VLM engines. No-op when no GPU / no VLM
