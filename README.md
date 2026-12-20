@@ -226,7 +226,7 @@ Run the whole web app on your computer, in one container (Docker is the only req
 docker run -d --name anonshield -p 127.0.0.1:8080:8080 -v anonshield:/data anonshield/anon:web
 ```
 
-Open **[localhost:8080](http://localhost:8080)**. The local app has **no upload-size or rate limit**; disk and RAM are the limits. It runs on CPU (on an NVIDIA GPU with `--gpus all` and `anonshield/anon:web-gpu`, see the guide), listens only on this computer, and keeps its key, model cache and metrics in the `anonshield` volume. To build the same container from this checkout instead, run `docker compose -f web/docker-compose.local.yml up -d --build` (or `make -C web local`). See the short [local guide](web/LOCAL.md) for updates, another port, logs and troubleshooting.
+Open **[localhost:8080](http://localhost:8080)**. The local app has **no upload-size or rate limit**; disk and RAM are the limits. It runs on CPU (on an NVIDIA GPU with `--gpus all` and `anonshield/anon:web-gpu`, see the guide), listens only on this computer, and keeps its key, model cache, metrics and a history of every run (settings, counts, SHA-256 of the original and of the result, and the result to download again) in the `anonshield` volume. To build the same container from this checkout instead, run `docker compose -f web/docker-compose.local.yml up -d --build` (or `make -C web local`). See the short [local guide](web/LOCAL.md) for updates, another port, logs and troubleshooting.
 
 For frontend development with hot reload, run the dev servers directly instead:
 

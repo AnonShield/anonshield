@@ -1,8 +1,8 @@
 """Run the whole web app in one container: Redis, the worker and the API, which
 also serves the interface (the local image, anonshield/anon:web).
 
-Everything worth keeping (the HMAC key, metrics and the model cache) lives under
-ANON_DATA_DIR, the one volume to mount. The container stops when any of the three
+Everything worth keeping (the HMAC key, metrics, the history of every run with its
+output, and the model cache) lives under ANON_DATA_DIR, the one volume to mount. The container stops when any of the three
 processes stops, so Docker's restart policy and `docker ps` see the failure.
 """
 import fcntl

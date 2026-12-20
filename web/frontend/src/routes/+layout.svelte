@@ -1,6 +1,8 @@
 <script lang="ts">
   import '../app.css';
+  import { onMount } from 'svelte';
   import { t, locale, LOCALES, LOCALE_NAMES } from '#lib/i18n.js';
+  import { historyEnabled } from '#lib/api.js';
   import { page } from '$app/state';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
 
@@ -10,11 +12,17 @@
   let isTalks     = $derived(page.url.pathname.startsWith('/apresentacoes'));
   let isDeck      = $derived(page.url.pathname.startsWith('/apresentacoes/tcc1'));
   let isMetrics   = $derived(page.url.pathname === '/app/metrics');
+  let isHistory   = $derived(page.url.pathname === '/app/history');
   let appClass    = $derived(
     isApp
-      ? (isMetrics ? 'app-main metrics-main' : 'app-main')
+      ? (isMetrics || isHistory ? 'app-main wide-main' : 'app-main')
       : '',
   );
+  // The local version keeps a history of every run; the hosted site does not.
+  let hasHistory  = $state(false);
+  onMount(() => {
+    historyEnabled().then((on) => { hasHistory = on; }).catch(() => {});
+  });
 </script>
 
 <svelte:head>
@@ -35,8 +43,11 @@
         <a href="/app" class="nav-cta">{$t('nav.app')}</a>
       {:else}
         <a href="/" class="nav-link">← Home</a>
+        {#if hasHistory && !isHistory}
+          <a href="/app/history" class="nav-link metrics-link history-link">{$t('nav.history')}</a>
+        {/if}
         {#if !isMetrics}
-          <a href="/app/metrics" class="nav-link metrics-link">Metrics</a>
+          <a href="/app/metrics" class="nav-link metrics-link">{$t('nav.metrics')}</a>
         {/if}
       {/if}
       <div class="lang-switch" role="group" aria-label={$t('nav.lang_label')}>
@@ -171,7 +182,7 @@
     margin: 0 auto;
     padding: var(--space-8);
   }
-  :global(.metrics-main) {
+  :global(.wide-main) {
     max-width: 1200px !important;
   }
   /* Phone width: room for the three languages next to the logo. The home page

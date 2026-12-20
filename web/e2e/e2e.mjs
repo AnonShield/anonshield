@@ -535,6 +535,47 @@ await step('phone width: app and rules dialog without horizontal scroll', async 
   assert(await page.evaluate(() => document.querySelector('.modal-content').getBoundingClientRect().right <= innerWidth + 1), 'dialog wider than the screen');
 });
 
+// ── 9. history (the local version keeps one; the image under test is local) ───
+await step('history: every run of this test is there, with its settings and its result to download again', async () => {
+  const api = await (await fetch(`${URL}/api/history?limit=500`)).json();
+  const done = api.runs.filter((r) => r.status === 'done');
+  assert(api.runs.some((r) => r.status === 'error' && r.filename === 'invalid.json'), 'the invalid JSON is not in the history');
+  assert(api.runs.some((r) => r.status === 'cancelled' && r.filename === 'big.txt'), 'the cancelled job is not in the history');
+  assert(done.some((r) => r.filename === 'mixed.zip' && r.files_processed === 1), 'the ZIP is not in the history');
+  assert(done.length > 0 && done.every((r) => r.output_available), `done runs: ${done.length}, all kept: ${done.every((r) => r.output_available)}`);
+
+  await fresh();
+  await page.locator('header a[href="/app/history"]').click();
+  await page.waitForSelector('.history-table tbody tr.run-row');
+  assert.equal(await fieldText('.kpi-runs .kpi-v'), String(api.total));
+  await page.type('.history-search', 'tickets');
+  await page.waitForFunction(() => {
+    const files = [...document.querySelectorAll('.run-row .run-file')].map((e) => e.textContent);
+    return files.length > 0 && files.every((f) => f.includes('tickets'));
+  });
+  await page.click('.run-row .run-toggle');
+  await page.waitForSelector('.run-detail .hash-output');
+  const shown = await fieldText('.run-detail .hash-output');
+  const got = await page.$eval('.run-detail .run-download', async (a) => {
+    const r = await fetch(a.href); const body = await r.arrayBuffer();
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return { status: r.status, name: decodeURIComponent(r.headers.get('content-disposition') ?? ''), hash, text: new TextDecoder().decode(body) };
+  });
+  assert.equal(got.status, 200);
+  assert.equal(got.hash, shown, 'the result downloaded is not the one whose SHA-256 the history shows');
+  assert.match(got.name, /anon_tickets_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.txt/);
+  assert(!got.text.includes('192.168.10.45'), got.text.slice(0, 300));
+  assert.match(await fieldText('.run-detail'), /\b[0-9a-f]{64}\b/);
+
+  const csv = await page.$eval('a.history-export', async (a) => { const r = await fetch(a.href); return { status: r.status, text: await r.text() }; });
+  assert.equal(csv.status, 200);
+  assert(csv.text.startsWith('started_at,'), csv.text.slice(0, 120));
+  for (const r of api.runs) assert(csv.text.includes(r.id), `run ${r.id} missing from the CSV`);
+
+  await page.setViewport({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'history page scrolls sideways on a phone');
+});
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed${failed.length ? '; failed: ' + failed.map((f) => f.name).join('; ') : ''}`);

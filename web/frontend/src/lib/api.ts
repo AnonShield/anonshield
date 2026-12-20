@@ -145,6 +145,105 @@ export async function fetchMetrics(): Promise<Record<string, unknown>> {
   return r.json();
 }
 
+// ── History (local version only) ─────────────────────────────────────────────
+
+export type RunStatus = 'done' | 'error' | 'cancelled';
+
+/** One anonymization the local instance ran. */
+export interface HistoryRun {
+  id: string;
+  started_at: number;
+  finished_at: number;
+  status: RunStatus;
+  error: string | null;
+  filename: string | null;
+  ext: string | null;
+  input_bytes: number | null;
+  output_name: string | null;
+  output_bytes: number | null;
+  output_available: boolean;
+  strategy: string | null;
+  lang: string | null;
+  model: string | null;
+  key_source: 'instance' | 'own' | 'none' | null;
+  entity_count: number | null;
+  entity_counts: Record<string, number> | null;
+  files_processed: number | null;
+  files_skipped: number | null;
+  ms: number | null;
+  /** Only in the detail of one run. */
+  input_sha256?: string | null;
+  output_sha256?: string | null;
+  key_fingerprint?: string | null;
+  settings?: Record<string, unknown> | null;
+}
+
+export interface HistoryPage {
+  total: number;
+  runs: HistoryRun[];
+  options: { ext: string[]; strategy: string[] };
+}
+
+export interface HistorySummary {
+  runs: number;
+  done: number;
+  errors: number;
+  cancelled: number;
+  input_bytes: number;
+  entities: number;
+  first_at: number | null;
+  last_at: number | null;
+  kept_files: number;
+  kept_bytes: number;
+  by_type: { entity: string; n: number }[];
+  by_ext: { ext: string | null; n: number; entities: number }[];
+  by_strategy: { strategy: string | null; n: number; entities: number }[];
+}
+
+export interface HistoryQuery {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  status?: string;
+  ext?: string;
+  strategy?: string;
+}
+
+/** Whether this server keeps a history: the local version does, the hosted site does not. */
+export async function historyEnabled(): Promise<boolean> {
+  const r = await fetch(`${BASE}/config`);
+  if (!r.ok) return false;
+  return (await r.json()).history === true;
+}
+
+export async function fetchHistory(query: HistoryQuery = {}): Promise<HistoryPage> {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') params.set(k, String(v));
+  const r = await fetch(`${BASE}/history?${params}`);
+  if (!r.ok) throw new HttpError(r.status, `History unavailable: ${r.status}`);
+  return r.json();
+}
+
+export async function fetchHistorySummary(): Promise<HistorySummary> {
+  const r = await fetch(`${BASE}/history/summary`);
+  if (!r.ok) throw new HttpError(r.status, `History unavailable: ${r.status}`);
+  return r.json();
+}
+
+export async function fetchHistoryRun(id: string): Promise<HistoryRun> {
+  const r = await fetch(`${BASE}/history/${id}`);
+  if (!r.ok) throw new HttpError(r.status, `Run unavailable: ${r.status}`);
+  return r.json();
+}
+
+export function historyDownloadUrl(id: string): string {
+  return `${BASE}/history/${id}/download`;
+}
+
+export function historyExportUrl(): string {
+  return `${BASE}/history/export.csv`;
+}
+
 // ── Profile validation ────────────────────────────────────────────────────────
 
 export async function validateProfile(yaml: string): Promise<ProfileValidation> {
